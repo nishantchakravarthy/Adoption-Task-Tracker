@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Adoption Task Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#07080d;--panel:rgba(18,20,30,.72);--line:rgba(255,255,255,.08);--text:#eef0f6;--mute:#8b90a3;
+--accent:#7c9cff;--accent2:#5ef2c6;--warn:#ffb547;--bad:#ff6b8a;--ok:#5ef2c6;--r:14px}
+*{box-sizing:border-box;margin:0}
+body{font:14px/1.5 Inter,system-ui,sans-serif;color:var(--text);background:var(--bg);min-height:100vh;overflow-x:hidden}
+.aurora{position:fixed;inset:-20%;z-index:-1;filter:blur(80px);opacity:.55;pointer-events:none}
+.aurora i{position:absolute;width:45vw;height:45vw;border-radius:50%;mix-blend-mode:screen;animation:drift 22s ease-in-out infinite alternate}
+.aurora i:nth-child(1){background:#3b4cff;left:5%;top:0}
+.aurora i:nth-child(2){background:#00c9a7;right:5%;top:10%;animation-duration:28s}
+.aurora i:nth-child(3){background:#9b4dff;left:30%;bottom:0;animation-duration:34s}
+@keyframes drift{to{transform:translate(8vw,6vh) scale(1.15) rotate(25deg)}}
+canvas#fx{position:fixed;inset:0;z-index:-1;pointer-events:none}
+.wrap{max-width:1240px;margin:0 auto;padding:40px 24px 80px}
+header{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-end;justify-content:space-between;margin-bottom:28px}
+h1{font-size:clamp(30px,4vw,48px);font-weight:700;letter-spacing:-.03em;line-height:1.05}
+h1 em{font-family:'Instrument Serif',serif;font-weight:400;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent;padding-right:4px}
+.sub{color:var(--mute);margin-top:8px}
+.pill{font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:99px;padding:4px 10px;display:inline-flex;gap:6px;align-items:center}
+.pill b{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 10px var(--ok)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin-bottom:24px}
+.stat,.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);backdrop-filter:blur(14px)}
+.stat{padding:16px 18px;position:relative;overflow:hidden}
+.stat:after{content:"";position:absolute;inset:auto -30% -60% -30%;height:80%;background:radial-gradient(closest-side,var(--glow,rgba(124,156,255,.25)),transparent)}
+.stat small{color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.08em}
+.stat div{font-size:30px;font-weight:700;letter-spacing:-.02em}
+.bar{height:4px;border-radius:9px;background:var(--line);margin-top:8px;overflow:hidden}
+.bar span{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .8s cubic-bezier(.2,.8,.2,1)}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:18px}
+.tabs{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px}
+.tabs button{border:0;background:none;color:var(--mute);padding:8px 16px;border-radius:9px;font:inherit;font-weight:600;cursor:pointer;transition:.2s}
+.tabs button.on{background:rgba(124,156,255,.16);color:var(--text)}
+input,select,textarea{font:inherit;color:var(--text);background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:10px;padding:9px 12px;outline:none;transition:border-color .2s}
+input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+select option{background:#151824}
+.search{flex:1;min-width:180px}
+.btn{border:0;cursor:pointer;font:inherit;font-weight:600;border-radius:10px;padding:9px 16px;color:#06070c;background:linear-gradient(90deg,var(--accent),var(--accent2));box-shadow:0 0 24px rgba(124,156,255,.35);transition:transform .15s}
+.btn:hover{transform:translateY(-1px)}
+.btn.ghost{background:none;color:var(--text);border:1px solid var(--line);box-shadow:none}
+.btn.danger{background:none;color:var(--bad);border:1px solid rgba(255,107,138,.35);box-shadow:none}
+.board{display:grid;grid-template-columns:repeat(4,minmax(240px,1fr));gap:14px;overflow-x:auto;padding-bottom:6px}
+.col{padding:12px;min-height:200px}
+.col h3{font-size:13px;display:flex;justify-content:space-between;color:var(--mute);margin:2px 4px 12px;text-transform:uppercase;letter-spacing:.08em}
+.col.drop{outline:1px dashed var(--accent)}
+.card{background:rgba(255,255,255,.035);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px;cursor:pointer;transition:transform .2s,border-color .2s;animation:rise .45s cubic-bezier(.2,.8,.2,1) both}
+.card:hover{transform:translateY(-2px);border-color:rgba(124,156,255,.4)}
+.card h4{font-size:14px;font-weight:600;margin-bottom:6px}
+.card p{color:var(--mute);font-size:13px;margin-bottom:8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.meta{display:flex;flex-wrap:wrap;gap:6px;font-size:11px}
+.tag{border-radius:6px;padding:2px 7px;background:rgba(255,255,255,.06);color:var(--mute)}
+.t-High,.t-Critical{background:rgba(255,107,138,.14);color:var(--bad)}
+.t-Medium{background:rgba(255,181,71,.14);color:var(--warn)}
+.t-Low,.t-Resolved{background:rgba(94,242,198,.12);color:var(--ok)}
+.t-Open{background:rgba(124,156,255,.14);color:var(--accent)}
+.t-Addressing{background:rgba(255,181,71,.14);color:var(--warn)}
+.overdue{color:var(--bad)}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.list .card{margin:0;background:var(--panel);backdrop-filter:blur(14px)}
+.empty{color:var(--mute);text-align:center;padding:30px 10px;font-size:13px}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}}
+dialog{border:1px solid var(--line);border-radius:18px;background:#10121b;color:var(--text);padding:0;width:min(560px,94vw)}
+dialog::backdrop{background:rgba(3,4,8,.65);backdrop-filter:blur(4px)}
+dialog[open]{animation:pop .25s cubic-bezier(.2,.8,.2,1)}
+@keyframes pop{from{opacity:0;transform:scale(.96)}}
+form{padding:22px;display:grid;gap:12px}
+form h2{font-size:20px;letter-spacing:-.02em}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+label{display:grid;gap:5px;font-size:12px;color:var(--mute)}
+.actions{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}
+.actions .danger{margin-right:auto}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(20px);opacity:0;background:#1a1d2b;border:1px solid var(--line);padding:10px 16px;border-radius:10px;transition:.3s}
+.toast.on{opacity:1;transform:translateX(-50%)}
+@media(max-width:640px){.row{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="aurora"><i></i><i></i><i></i></div>
+<canvas id="fx"></canvas>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Adoption <em>Task</em> Tracker</h1>
+      <p class="sub">Plan the rollout, track every task, and keep stakeholder concerns visible until they're resolved.</p>
+    </div>
+    <span class="pill" id="mode"><b></b>Connecting…</span>
+  </header>
+
+  <section class="stats" id="stats"></section>
+
+  <div class="toolbar">
+    <div class="tabs"><button data-tab="tasks" class="on">Tasks</button><button data-tab="concerns">Stakeholder concerns</button></div>
+    <input class="search" id="q" placeholder="Search…">
+    <select id="filter"></select>
+    <button class="btn" id="add">+ New task</button>
+  </div>
+
+  <main id="view"></main>
+</div>
+
+<dialog id="dlg"><form id="frm" method="dialog"></form></dialog>
+<div class="toast" id="toast"></div>
+
+<script>
+const TASK_STATUS=['Not started','In progress','Blocked','Done'];
+const PHASES=['Assess','Pilot','Rollout','Optimise'];
+const PRIOS=['Low','Medium','High'];
+const SEV=['Low','Medium','High','Critical'];
+const C_STATUS=['Open','Addressing','Resolved'];
+let tab='tasks',data={tasks:[],concerns:[]};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>new Date().toISOString().slice(0,10);
+
+async function api(path,opt={}){
+  const r=await fetch('/api/'+path,{headers:{'Content-Type':'application/json'},...opt});
+  if(r.status===204)return null;
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(j.error||r.statusText);
+  return j;
+}
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),2200)}
+
+async function load(){
+  try{
+    const [h,t,c]=await Promise.all([api('health'),api('tasks'),api('concerns')]);
+    $('#mode').innerHTML='<b></b>'+esc(h.storage);
+    data={tasks:t,concerns:c};render();
+  }catch(e){$('#mode').innerHTML='<b style="background:var(--bad)"></b>Offline';toast(e.message)}
+}
+
+function stats(){
+  const t=data.tasks,c=data.concerns,done=t.filter(x=>x.status==='Done').length;
+  const pct=t.length?Math.round(done/t.length*100):0;
+  const open=c.filter(x=>x.status!=='Resolved');
+  const crit=open.filter(x=>x.severity==='Critical'||x.severity==='High').length;
+  const over=t.filter(x=>x.dueDate&&x.status!=='Done'&&x.dueDate<today()).length;
+  $('#stats').innerHTML=`
+   <div class="stat"><small>Adoption progress</small><div>${pct}%</div><div class="bar"><span style="width:${pct}%"></span></div></div>
+   <div class="stat"><small>Tasks</small><div>${t.length}</div><span class="sub">${done} done · ${t.filter(x=>x.status==='Blocked').length} blocked</span></div>
+   <div class="stat" style="--glow:rgba(255,107,138,.25)"><small>Overdue</small><div>${over}</div></div>
+   <div class="stat" style="--glow:rgba(255,181,71,.25)"><small>Open concerns</small><div>${open.length}</div><span class="sub">${crit} high / critical</span></div>`;
+}
+
+function setToolbar(){
+  $('#add').textContent=tab==='tasks'?'+ New task':'+ New concern';
+  const opts=tab==='tasks'?['All phases',...PHASES]:['All severities',...SEV];
+  const cur=$('#filter').value;
+  $('#filter').innerHTML=opts.map((o,i)=>`<option value="${i?esc(o):''}">${esc(o)}</option>`).join('');
+  if(opts.includes(cur))$('#filter').value=cur;
+}
+
+function match(o,fields){const q=$('#q').value.toLowerCase();return !q||fields.some(f=>String(o[f]||'').toLowerCase().includes(q))}
+
+function render(){
+  stats();
+  const f=$('#filter').value;
+  if(tab==='tasks'){
+    const items=data.tasks.filter(t=>match(t,['title','owner','notes'])&&(!f||t.phase===f));
+    $('#view').innerHTML='<div class="board">'+TASK_STATUS.map(s=>{
+      const col=items.filter(t=>t.status===s);
+      return `<div class="col panel" data-status="${s}"><h3>${s}<span>${col.length}</span></h3>${
+        col.map((t,i)=>{
+          const od=t.dueDate&&t.status!=='Done'&&t.dueDate<today();
+          const linked=data.concerns.filter(c=>c.taskId===t.id&&c.status!=='Resolved').length;
+          return `<div class="card" draggable="true" data-id="${t.id}" style="animation-delay:${i*40}ms">
+           <h4>${esc(t.title)}</h4>${t.notes?`<p>${esc(t.notes)}</p>`:''}
+           <div class="meta"><span class="tag">${esc(t.phase)}</span><span class="tag t-${esc(t.priority)}">${esc(t.priority)}</span>
+           ${t.owner?`<span class="tag">@${esc(t.owner)}</span>`:''}${t.dueDate?`<span class="tag ${od?'overdue':''}">${od?'Overdue · ':''}${esc(t.dueDate)}</span>`:''}
+           ${linked?`<span class="tag t-Medium">${linked} concern${linked>1?'s':''}</span>`:''}</div></div>`}).join('')||'<div class="empty">Drop tasks here</div>'
+      }</div>`}).join('')+'</div>';
+    document.querySelectorAll('.card').forEach(el=>{
+      el.onclick=()=>openForm('tasks',data.tasks.find(t=>t.id===el.dataset.id));
+      el.ondragstart=e=>e.dataTransfer.setData('text',el.dataset.id);
+    });
+    document.querySelectorAll('.col').forEach(col=>{
+      col.ondragover=e=>{e.preventDefault();col.classList.add('drop')};
+      col.ondragleave=()=>col.classList.remove('drop');
+      col.ondrop=async e=>{e.preventDefault();col.classList.remove('drop');
+        const id=e.dataTransfer.getData('text'),t=data.tasks.find(x=>x.id===id);
+        if(!t||t.status===col.dataset.status)return;
+        try{Object.assign(t,await api('tasks/'+id,{method:'PUT',body:JSON.stringify({status:col.dataset.status})}));render();toast('Moved to '+t.status)}catch(err){toast(err.message)}};
+    });
+  }else{
+    const order={Critical:0,High:1,Medium:2,Low:3};
+    const items=data.concerns.filter(c=>match(c,['stakeholder','role','concern','response'])&&(!f||c.severity===f))
+      .sort((a,b)=>(a.status==='Resolved')-(b.status==='Resolved')||order[a.severity]-order[b.severity]);
+    $('#view').innerHTML=items.length?'<div class="list">'+items.map((c,i)=>{
+      const t=data.tasks.find(x=>x.id===c.taskId);
+      return `<div class="card" data-id="${c.id}" style="animation-delay:${i*40}ms">
+       <h4>${esc(c.stakeholder)}${c.role?` <span class="sub" style="font-weight:400">· ${esc(c.role)}</span>`:''}</h4>
+       <p>${esc(c.concern)}</p>
+       <div class="meta"><span class="tag t-${esc(c.severity)}">${esc(c.severity)}</span><span class="tag t-${esc(c.status)}">${esc(c.status)}</span>${t?`<span class="tag">↳ ${esc(t.title)}</span>`:''}</div></div>`}).join('')+'</div>'
+      :'<div class="panel empty">No stakeholder concerns yet. Log one so it doesn\'t get lost.</div>';
+    document.querySelectorAll('.card').forEach(el=>el.onclick=()=>openForm('concerns',data.concerns.find(c=>c.id===el.dataset.id)));
+  }
+}
+
+const sel=(name,opts,v)=>`<select name="${name}">${opts.map(o=>`<option ${o===v?'selected':''}>${esc(o)}</option>`).join('')}</select>`;
+
+function openForm(kind,item){
+  const e=item||{};
+  const f=$('#frm');
+  if(kind==='tasks'){
+    f.innerHTML=`<h2>${item?'Edit':'New'} task</h2>
+     <label>Title *<input name="title" required maxlength="200" value="${esc(e.title)}"></label>
+     <div class="row"><label>Owner<input name="owner" maxlength="200" value="${esc(e.owner)}"></label><label>Due date<input type="date" name="dueDate" value="${esc(e.dueDate)}"></label></div>
+     <div class="row"><label>Phase${sel('phase',PHASES,e.phase)}</label><label>Priority${sel('priority',PRIOS,e.priority||'Medium')}</label></div>
+     <label>Status${sel('status',TASK_STATUS,e.status)}</label>
+     <label>Notes<textarea name="notes" rows="3" maxlength="2000">${esc(e.notes)}</textarea></label>`;
+  }else{
+    f.innerHTML=`<h2>${item?'Edit':'New'} stakeholder concern</h2>
+     <div class="row"><label>Stakeholder *<input name="stakeholder" required maxlength="200" value="${esc(e.stakeholder)}"></label><label>Role / team<input name="role" maxlength="200" value="${esc(e.role)}"></label></div>
+     <label>Concern *<textarea name="concern" required rows="3" maxlength="2000">${esc(e.concern)}</textarea></label>
+     <div class="row"><label>Severity${sel('severity',SEV,e.severity||'Medium')}</label><label>Status${sel('status',C_STATUS,e.status)}</label></div>
+     <label>Linked task<select name="taskId"><option value="">— none —</option>${data.tasks.map(t=>`<option value="${t.id}" ${t.id===e.taskId?'selected':''}>${esc(t.title)}</option>`).join('')}</select></label>
+     <label>Response / mitigation<textarea name="response" rows="2" maxlength="2000">${esc(e.response)}</textarea></label>`;
+  }
+  f.innerHTML+=`<div class="actions">${item?'<button type="button" class="btn danger" id="del">Delete</button>':''}<button type="button" class="btn ghost" id="cancel">Cancel</button><button class="btn" type="submit">${item?'Save':'Create'}</button></div>`;
+  $('#cancel').onclick=()=>$('#dlg').close();
+  if(item)$('#del').onclick=async()=>{
+    if(!confirm('Delete this item?'))return;
+    try{await api(`${kind}/${item.id}`,{method:'DELETE'});$('#dlg').close();toast('Deleted');load()}catch(err){toast(err.message)}};
+  f.onsubmit=async ev=>{
+    ev.preventDefault();
+    const body=JSON.stringify(Object.fromEntries(new FormData(f)));
+    try{
+      await api(item?`${kind}/${item.id}`:kind,{method:item?'PUT':'POST',body});
+      $('#dlg').close();toast(item?'Saved':'Created');load();
+    }catch(err){toast(err.message)}
+  };
+  $('#dlg').showModal();
+}
+
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
+  tab=b.dataset.tab;$('#q').value='';setToolbar();render();
+});
+$('#add').onclick=()=>openForm(tab);
+$('#q').oninput=render;$('#filter').onchange=render;
+
+// light particle field
+(()=>{const c=$('#fx'),x=c.getContext('2d');if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+ let w,h,p=[];const rs=()=>{w=c.width=innerWidth;h=c.height=innerHeight;p=Array.from({length:Math.min(90,w/14)},()=>({x:Math.random()*w,y:Math.random()*h,v:.15+Math.random()*.35,r:Math.random()*1.4+.3}))};
+ rs();addEventListener('resize',rs);
+ (function f(){x.clearRect(0,0,w,h);for(const d of p){d.y-=d.v;if(d.y<0){d.y=h;d.x=Math.random()*w}x.fillStyle=`rgba(160,190,255,${.25+d.r/3})`;x.beginPath();x.arc(d.x,d.y,d.r,0,7);x.fill()}requestAnimationFrame(f)})();
+})();
+
+setToolbar();load();
+</script>
+</body>
+</html>

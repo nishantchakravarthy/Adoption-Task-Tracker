@@ -1,0 +1,15 @@
+{
+  "name": "adoption-task-tracker",
+  "version": "1.0.0",
+  "description": "CRUD app for adoption tasks and stakeholder concerns — Azure App Service + Table Storage",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@azure/data-tables": "^13.3.0"
+  }
+}
