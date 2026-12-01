@@ -49,8 +49,11 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' $B/nothing)" = 404
           echo "All smoke tests passed"
 
-      - name: Package app
-        run: zip -r app.zip server.js package.json public
+      - name: Install production dependencies
+        run: rm -rf node_modules && npm install --omit=dev --no-audit --no-fund
+
+      - name: Package app (ready to run, no server-side build)
+        run: zip -qr app.zip server.js package.json public node_modules
 
       - name: Upload package
         uses: actions/upload-artifact@v4

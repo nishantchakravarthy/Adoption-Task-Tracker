@@ -42,7 +42,7 @@ AZURE_STORAGE_CONNECTION_STRING="..." npm start
 
 Every push to `main` runs `.github/workflows/azure-deploy.yml`:
 
-1. **Build and test**: install dependencies, check syntax, and run API smoke tests against an in-memory store (create, update, validation errors, delete, 404).
+1. **Build and test**: install dependencies, check syntax, and run API smoke tests against an in-memory store (create, update, validation errors, delete, 404). Then package the app *with* its production `node_modules`, so Azure does not need to build anything.
 2. **Deploy**: log in to Azure with **OIDC**, using a user-assigned managed identity that trusts only this repo's `main` branch and has the *Website Contributor* role on this web app only. Zip-deploy to App Service, then wait for the live `/api/health` check to pass.
 
 Pull requests run only the build-and-test job. No passwords or publish profiles are stored. The secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID` are identifiers, not credentials.
@@ -59,8 +59,9 @@ CONN=$(az storage account show-connection-string -n $ST -g $RG -o tsv)
 az appservice plan create -n adoption-plan -g $RG --sku F1 --is-linux
 az webapp create -n $APP -g $RG -p adoption-plan --runtime "NODE:20-lts"
 az webapp config appsettings set -n $APP -g $RG --settings \
-  AZURE_STORAGE_CONNECTION_STRING="$CONN" SCM_DO_BUILD_DURING_DEPLOYMENT=true
-zip -r app.zip server.js package.json public
+  AZURE_STORAGE_CONNECTION_STRING="$CONN" SCM_DO_BUILD_DURING_DEPLOYMENT=false ENABLE_ORYX_BUILD=false
+npm install --omit=dev
+zip -r app.zip server.js package.json public node_modules
 az webapp deploy -n $APP -g $RG --src-path app.zip --type zip
 ```
 
