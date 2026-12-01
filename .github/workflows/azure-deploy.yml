@@ -1,0 +1,91 @@
+name: CI/CD - Build, test and deploy to Azure App Service
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write   # needed to request the OIDC token for Azure login
+  contents: read
+
+env:
+  AZURE_WEBAPP_NAME: adoption-tracker-nishant-18157
+  NODE_VERSION: '24'
+
+jobs:
+  build-and-test:
+    name: Build and test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Syntax check
+        run: node --check server.js
+
+      - name: API smoke tests (in-memory storage)
+        run: |
+          PORT=3000 node server.js &
+          sleep 2
+          B=http://localhost:3000/api
+          curl -fsS $B/health | grep -q '"ok":true'
+          ID=$(curl -fsS -X POST $B/tasks -H 'Content-Type: application/json' \
+                 -d '{"title":"CI test task","priority":"High"}' | node -pe 'JSON.parse(require("fs").readFileSync(0)).id')
+          curl -fsS -X PUT $B/tasks/$ID -H 'Content-Type: application/json' -d '{"status":"Done"}' | grep -q '"status":"Done"'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST $B/tasks -H 'Content-Type: application/json' -d '{"title":""}')" = 400
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST $B/tasks -H 'Content-Type: application/json' -d '{"title":"x","status":"bogus"}')" = 400
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X DELETE $B/tasks/$ID)" = 204
+          test "$(curl -s -o /dev/null -w '%{http_code}' $B/nothing)" = 404
+          echo "All smoke tests passed"
+
+      - name: Package app
+        run: zip -r app.zip server.js package.json public
+
+      - name: Upload package
+        uses: actions/upload-artifact@v4
+        with:
+          name: app
+          path: app.zip
+
+  deploy:
+    name: Deploy to Azure
+    needs: build-and-test
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download package
+        uses: actions/download-artifact@v4
+        with:
+          name: app
+
+      - name: Log in to Azure (OIDC, managed identity)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploy to App Service
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ env.AZURE_WEBAPP_NAME }}
+          package: app.zip
+
+      - name: Verify live health check
+        run: |
+          for i in $(seq 1 20); do
+            if curl -fsS https://${{ env.AZURE_WEBAPP_NAME }}.azurewebsites.net/api/health; then exit 0; fi
+            sleep 15
+          done
+          exit 1

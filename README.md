@@ -38,7 +38,16 @@ npm start          # in-memory storage when no connection string is set
 AZURE_STORAGE_CONNECTION_STRING="..." npm start
 ```
 
-## Deploy to Azure
+## CI/CD (GitHub Actions)
+
+Every push to `main` runs `.github/workflows/azure-deploy.yml`:
+
+1. **Build and test**: install dependencies, check syntax, and run API smoke tests against an in-memory store (create, update, validation errors, delete, 404).
+2. **Deploy**: log in to Azure with **OIDC**, using a user-assigned managed identity that trusts only this repo's `main` branch and has the *Website Contributor* role on this web app only. Zip-deploy to App Service, then wait for the live `/api/health` check to pass.
+
+Pull requests run only the build-and-test job. No passwords or publish profiles are stored. The secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID` are identifiers, not credentials.
+
+## Deploy to Azure (manual, first-time setup)
 
 ```bash
 RG=adoption-tracker-rg; LOC=centralindia
